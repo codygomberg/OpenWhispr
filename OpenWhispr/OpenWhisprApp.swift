@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct MurmurApp: App {
+struct OpenWhisprApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {

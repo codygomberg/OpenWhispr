@@ -19,7 +19,7 @@ class HistoryStore: ObservableObject {
 
     private var fileURL: URL {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let dir = appSupport.appendingPathComponent("Murmur")
+        let dir = appSupport.appendingPathComponent("OpenWhispr")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("history.json")
     }

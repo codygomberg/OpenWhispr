@@ -7,15 +7,21 @@ enum PillState: Equatable {
     case downloading(progress: Double)
     case recording
     case recordingLocked
+    case recordingSummarize
+    case recordingLockedSummarize
+    case recordingQuestion
     case processing
     case polishing
     case error(String)
+    case learned(String)
+    case answer(String)
 }
 
 class PillWindow: NSPanel {
     private let pillState = PillStateModel()
     private var hostingView: NSHostingView<PillView>!
     var onRightClick: (() -> Void)?
+    var onIdleClick: (() -> Void)?
 
     init() {
         super.init(
@@ -40,7 +46,23 @@ class PillWindow: NSPanel {
         hostingView.translatesAutoresizingMaskIntoConstraints = true
         contentView = hostingView
 
+        // Enable mouse tracking for hover detection
+        let trackingArea = NSTrackingArea(
+            rect: .zero,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self
+        )
+        hostingView.addTrackingArea(trackingArea)
+
         updateFrame()
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        pillState.isHovered = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        pillState.isHovered = false
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -48,12 +70,32 @@ class PillWindow: NSPanel {
     }
 
     override func mouseDown(with event: NSEvent) {
+        // Click on answer pill copies to clipboard
+        if case .answer(let text) = pillState.state {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            pillState.state = .learned("Copied to clipboard")
+            updateFrame()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                self?.pillState.state = .idle
+                self?.updateFrame()
+            }
+            return
+        }
+        // Click idle pill to start locked recording
+        if case .idle = pillState.state {
+            onIdleClick?()
+            return
+        }
         // Swallow — don't steal focus
     }
 
     func show() {
         orderFrontRegardless()
     }
+
+    var currentState: PillState { pillState.state }
+    var isHovered: Bool { pillState.isHovered }
 
     func setState(_ state: PillState) {
         DispatchQueue.main.async {
@@ -79,7 +121,7 @@ class PillWindow: NSPanel {
         case .downloading:
             size = NSSize(width: 220, height: 32)
             hasShadow = true
-        case .recording, .recordingLocked:
+        case .recording, .recordingLocked, .recordingSummarize, .recordingLockedSummarize, .recordingQuestion:
             size = NSSize(width: 200, height: 40)
             hasShadow = true
         case .processing:
@@ -90,6 +132,12 @@ class PillWindow: NSPanel {
             hasShadow = true
         case .error:
             size = NSSize(width: 280, height: 32)
+            hasShadow = true
+        case .learned:
+            size = NSSize(width: 260, height: 32)
+            hasShadow = true
+        case .answer:
+            size = NSSize(width: 360, height: 72)
             hasShadow = true
         }
 
@@ -108,6 +156,7 @@ class PillWindow: NSPanel {
 
 class PillStateModel: ObservableObject {
     @Published var state: PillState = .idle
+    @Published var isHovered: Bool = false
     @Published var levels: [Float] = Array(repeating: 0, count: 24)
 
     func pushLevel(_ level: Float) {
@@ -134,22 +183,40 @@ struct PillView: View {
                 recordingPill
             case .recordingLocked:
                 recordingLockedPill
+            case .recordingSummarize:
+                recordingSummarizePill
+            case .recordingQuestion:
+                recordingQuestionPill
+            case .recordingLockedSummarize:
+                recordingLockedSummarizePill
             case .processing:
                 processingPill
             case .polishing:
                 polishingPill
             case .error(let msg):
                 errorPill(message: msg)
+            case .learned(let msg):
+                learnedPill(message: msg)
+            case .answer(let msg):
+                answerPill(message: msg)
             }
         }
     }
 
-    // Tiny translucent bar when idle
+    // Tiny translucent bar when idle — highlights on hover
     private var idlePill: some View {
         Capsule()
-            .fill(.white.opacity(0.15))
+            .fill(.white.opacity(state.isHovered ? 0.4 : 0.15))
+            .overlay(
+                Capsule()
+                    .strokeBorder(.white.opacity(state.isHovered ? 0.3 : 0), lineWidth: 1)
+            )
             .frame(width: 32, height: 5)
             .padding(.top, 1.5)
+            .animation(.easeInOut(duration: 0.15), value: state.isHovered)
+            .onHover { hovering in
+                state.isHovered = hovering
+            }
     }
 
     private func downloadingPill(progress: Double) -> some View {
@@ -202,6 +269,60 @@ struct PillView: View {
         .background(.ultraThinMaterial, in: Capsule())
     }
 
+    private var recordingSummarizePill: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "text.redaction")
+                .font(.system(size: 8))
+                .foregroundColor(.purple)
+                .padding(.trailing, 4)
+
+            ForEach(0..<state.levels.count, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(.purple.opacity(0.6))
+                    .frame(width: 3, height: barHeight(for: state.levels[i]))
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(width: 200, height: 40)
+        .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    private var recordingQuestionPill: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "questionmark.circle.fill")
+                .font(.system(size: 8))
+                .foregroundColor(.blue)
+                .padding(.trailing, 4)
+
+            ForEach(0..<state.levels.count, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(.blue.opacity(0.6))
+                    .frame(width: 3, height: barHeight(for: state.levels[i]))
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(width: 200, height: 40)
+        .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    private var recordingLockedSummarizePill: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 8))
+                .foregroundColor(.purple)
+                .padding(.trailing, 4)
+
+            ForEach(0..<state.levels.count, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(.purple.opacity(0.6))
+                    .frame(width: 3, height: barHeight(for: state.levels[i]))
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(width: 200, height: 40)
+        .background(.ultraThinMaterial, in: Capsule())
+    }
+
     private var processingPill: some View {
         HStack(spacing: 8) {
             ProgressView()
@@ -243,6 +364,47 @@ struct PillView: View {
         .padding(.horizontal, 14)
         .frame(width: 280, height: 32)
         .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    private func learnedPill(message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "book.closed.fill")
+                .font(.system(size: 10))
+                .foregroundColor(.green)
+            Text(message)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(.white.opacity(0.7))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 14)
+        .frame(width: 260, height: 32)
+        .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    private func answerPill(message: String) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 9))
+                    .foregroundColor(.blue)
+                Text("Answer")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(.white.opacity(0.5))
+                Spacer()
+                Text("click to copy")
+                    .font(.system(size: 9))
+                    .foregroundColor(.white.opacity(0.3))
+            }
+            Text(message)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.white.opacity(0.9))
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(width: 360)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func barHeight(for level: Float) -> CGFloat {
