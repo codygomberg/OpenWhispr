@@ -54,6 +54,7 @@ struct SettingsContentView: View {
     @AppStorage("baseTone") private var baseTone = "neutral"
     @AppStorage("userStyleDescription") private var styleDescription = ""
     @AppStorage("alwaysEnglish") private var alwaysEnglish = false
+    @AppStorage("dictionaryEnabled") private var dictionaryEnabled = true
     @State private var dictionaryEntries: [String: String] = [:]
     @State private var newOriginal = ""
     @State private var newCorrected = ""
@@ -245,6 +246,9 @@ struct SettingsContentView: View {
 
             // Dictionary
             SectionHeader(title: "Dictionary")
+            SettingsDivider()
+
+            ToggleRow(label: "Enable dictionary corrections", isOn: $dictionaryEnabled)
             SettingsDivider()
 
             if dictionaryEntries.isEmpty {

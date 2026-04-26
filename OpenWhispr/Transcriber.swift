@@ -19,10 +19,7 @@ class Transcriber: ObservableObject {
 
     func checkAndDownload() {
         Task {
-            await MainActor.run { modelState = .downloading(progress: 0) }
-
             do {
-                // Download with progress callback
                 let modelFolder = try await WhisperKit.download(
                     variant: "openai_whisper-small",
                     progressCallback: { progress in
@@ -103,14 +100,6 @@ class Transcriber: ObservableObject {
                 noSpeechThreshold: 0.6
             )
             let results = try await whisperKit.transcribe(audioPath: fileURL.path, decodeOptions: decodingOptions)
-
-            // Debug: log raw results
-            for (i, result) in results.enumerated() {
-                print("[Transcriber] Result \(i): language=\(result.language) text=\"\(result.text.prefix(200))\"")
-                for (j, seg) in result.segments.enumerated() {
-                    print("[Transcriber]   Seg \(j): comp=\(seg.compressionRatio) logp=\(seg.avgLogprob) noSpeech=\(seg.noSpeechProb) temp=\(seg.temperature) text=\"\(seg.text.prefix(100))\"")
-                }
-            }
 
             let noiseTokens: Set<String> = [
                 "[BLANK_AUDIO]", "[NO_SPEECH]", "(blank_audio)", "(no speech)",

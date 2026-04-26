@@ -91,6 +91,8 @@ class PillWindow: NSPanel {
     }
 
     func show() {
+        // Only show if there's an active state — pill hides when idle
+        if case .idle = pillState.state { return }
         orderFrontRegardless()
     }
 
@@ -101,6 +103,11 @@ class PillWindow: NSPanel {
         DispatchQueue.main.async {
             self.pillState.state = state
             self.updateFrame()
+            if case .idle = state {
+                self.orderOut(nil)
+            } else {
+                self.orderFrontRegardless()
+            }
         }
     }
 

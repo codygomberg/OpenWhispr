@@ -519,7 +519,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                         processed = await self.textProcessor.process(processed, context: context)
                     }
                     // Dictionary corrections after LLM so they stick in the final output
-                    processed = self.dictionary.apply(to: processed)
+                    if UserDefaults.standard.bool(forKey: "dictionaryEnabled") {
+                        processed = self.dictionary.apply(to: processed)
+                    }
                     text = processed
                 }
 
@@ -830,9 +832,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             let currClean = curr.trimmingCharacters(in: .punctuationCharacters)
 
             if origClean.lowercased() != currClean.lowercased() && !currClean.isEmpty {
-                dictionary.add(original: origClean, corrected: currClean)
                 learned.append((origClean, currClean))
             }
+        }
+
+        // If more than 3 words changed it's likely a bad alignment, not real corrections
+        guard learned.count <= 3 else { return }
+
+        for (orig, curr) in learned {
+            dictionary.add(original: orig, corrected: curr)
         }
 
         if !learned.isEmpty {
@@ -864,8 +872,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        // Need at least 50% match to consider it a valid alignment
-        guard bestScore >= original.count / 2 else { return [] }
+        // Need at least 80% match to consider it a valid alignment
+        guard bestScore >= Int(Double(original.count) * 0.8) else { return [] }
 
         return Array(field[bestStart..<(bestStart + original.count)])
     }

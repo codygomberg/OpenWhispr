@@ -95,7 +95,6 @@ class TextProcessor: ObservableObject {
             var cleaned = stripThinkBlocks(result)
             cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
 
-            print("[TextProcessor] Output: \(cleaned)")
             if cleaned.isEmpty { return text }
 
             if looksLikeConversation(cleaned, original: text) {
@@ -201,7 +200,6 @@ A: Use flexbox on the parent: display: flex; justify-content: center; align-item
                 result += token
             }
             let cleaned = stripThinkBlocks(result).trimmingCharacters(in: .whitespacesAndNewlines)
-            print("[TextProcessor] Q&A: \"\(question)\" → \"\(cleaned)\"")
             return cleaned
         } catch {
             print("[TextProcessor] Q&A failed: \(error)")
