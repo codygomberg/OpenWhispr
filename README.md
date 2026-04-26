@@ -10,6 +10,14 @@
 
 ---
 
+> **Note:** This is a community fork of [MrPrinceRawat/OpenWhispr](https://github.com/MrPrinceRawat/OpenWhispr) created to fix a couple of bugs in the original. No new features — just fixes. All credit goes to the original author.
+>
+> **Fixes in this fork:**
+> - Dictionary corrections not applying during transcription (two separate `DictionaryStore` instances were created instead of sharing one)
+> - Auto-learning from edits never triggered (the edit monitoring function was defined but never called after a paste)
+
+---
+
 <p align="center">
   <img src="assets/demo/demo.gif" width="600" alt="OpenWhispr demo" />
 </p>
@@ -50,7 +58,7 @@ Takes a couple seconds. Short dictations feel instant.
 ### From source
 
 ```bash
-git clone https://github.com/MrPrinceRawat/OpenWhispr.git
+git clone https://github.com/codygomberg/OpenWhispr.git
 cd OpenWhispr
 open OpenWhispr.xcodeproj
 ```
@@ -59,7 +67,7 @@ Build and run in Xcode. Whisper model downloads on first launch (~500MB).
 
 ### Download
 
-Pre-built `.dmg` on the [Releases](https://github.com/MrPrinceRawat/OpenWhispr/releases) page.
+Pre-built `.dmg` on the [Releases](https://github.com/codygomberg/OpenWhispr/releases) page.
 
 ## Requirements
 
