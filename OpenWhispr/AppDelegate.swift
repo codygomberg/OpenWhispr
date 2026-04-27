@@ -532,7 +532,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                         let pasted = self.pasteText(finalText)
                         if pasted {
                             self.pillWindow.setState(.idle)
-                            self.startEditMonitoring(pastedText: finalText)
+                            if UserDefaults.standard.bool(forKey: "dictionaryEnabled") {
+                                self.startEditMonitoring(pastedText: finalText)
+                            }
                         }
                         // If paste failed, pasteText already showed the error pill
                     } else {
@@ -674,11 +676,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
 
-        // Check if we can auto-paste
         let trusted = AXIsProcessTrusted()
         let hasFocus = trusted && frontmostAppHasTextFocus()
 
-        guard trusted && hasFocus else {
+        guard hasFocus else {
             // Can't auto-paste — text is on clipboard, tell the user
             pillWindow.setState(.error("Copied — press Cmd+V to paste"))
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
@@ -764,22 +765,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         monitoredElement = (focused as! AXUIElement)
         lastPastedText = pastedText
 
-        // Poll the text field every 1s for 10s to detect edits
-        var tickCount = 0
-        editMonitorTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] timer in
-            guard let self else { timer.invalidate(); return }
-            tickCount += 1
-
-            if tickCount > 10 {
-                self.finalizeEditMonitoring()
-                return
-            }
-
-            // Stop if user started a new recording
-            if self.isRecording {
-                self.stopEditMonitoring()
-                return
-            }
+        editMonitorTimer = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: false) { [weak self] _ in
+            self?.finalizeEditMonitoring()
         }
     }
 

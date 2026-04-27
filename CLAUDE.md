@@ -64,7 +64,11 @@ Fork of [MrPrinceRawat/OpenWhispr](https://github.com/MrPrinceRawat/OpenWhispr) 
 
 ### Dictionary on/off toggle (SettingsView.swift, AppDelegate.swift)
 - Added an "Enable dictionary corrections" toggle at the top of the Dictionary section in Settings (`@AppStorage("dictionaryEnabled")`, defaults to `true`).
-- `AppDelegate` checks this setting before applying dictionary corrections, so disabling it takes effect immediately without restarting.
+- `AppDelegate` checks this setting before applying dictionary corrections AND before starting edit monitoring, so disabling it fully stops both applying and learning corrections immediately.
+
+### 6. Dictionary learning not gated by toggle (AppDelegate.swift)
+- **Problem:** `startEditMonitoring()` was called unconditionally after every paste, regardless of whether `dictionaryEnabled` was on or off. The toggle only stopped corrections from being applied — the app still watched edits and saved new entries.
+- **Fix:** Added `dictionaryEnabled` check before calling `startEditMonitoring()`, matching the existing check before `apply()`.
 
 ### Debug log privacy cleanup (Transcriber.swift, TextProcessor.swift)
 - Removed print statements that logged transcribed text and Q&A content to the macOS Console in plaintext.
@@ -93,3 +97,11 @@ cp /Applications/OpenWhispr.app/Contents/Resources/qwen3-0.6b-q4_k_m.gguf OpenWh
 
 - LLM still runs even when polishing is off — it just uses a lighter prompt (formatting only, no rephrasing). Only "raw" tone skips it entirely.
 - Per-app tone list only shows apps running at the moment Settings is opened — it's a snapshot, not live.
+
+## Under Investigation
+
+### Auto-paste sometimes falls back to "Copied — press Cmd+V" (`AppDelegate.swift`)
+- **Symptom:** Consistently fails to auto-paste in any app not set to "raw" tone — shows "Copied — press Cmd+V" every time. Works fine for "raw" tone apps.
+- **Root cause:** Timing. For non-raw apps, the LLM polishing step (`textProcessor.process()`) runs before paste, adding several seconds of delay. By the time `pasteText()` calls `frontmostAppHasTextFocus()`, the focused element has drifted (app lost focus momentarily, UI updated, etc.) and the check returns false. Raw tone skips the LLM step, so paste fires immediately while focus is still on the text field.
+- **Proposed fix:** Remove the `frontmostAppHasTextFocus()` guard entirely and always attempt auto-paste when Accessibility is trusted. The text is already on the clipboard as a fallback either way.
+- **Status:** Root cause confirmed. Fix identified but not yet implemented.
