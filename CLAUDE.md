@@ -115,16 +115,16 @@ The HUD is a Dynamic Island-style indicator that expands from the MacBook Pro no
 - **Tiles:** speaking speed (words ÷ recording minutes — includes pauses; "—" until 10s recorded), current/longest streak (current counts from yesterday if nothing yet today), words this week.
 - **Activity heatmap:** last 20 weeks, Sun–Sat columns, five bands (0 / 1–249 / 250–499 / 500–749 / 750+) in the app's ink color; hover shows date + words above the grid.
 - **Where you dictate:** top 5 apps by words (only dictations made after FP2 record their app).
-- **Data:** `stats.json` holds per-day words, seconds, dictations and words per app.
+- **Data:** `stats.json` holds per-day words, seconds, dictations and words per app. Backfilled from history on first run. **Stats survive deleting/clearing history** (counts only, no text). `DictationEntry.appBundleID` is optional, so older history.json files still load.
 
 ### FP3 — Parakeet v3 speech model option (tag `FP3`)
 - **Library:** [FluidAudio](https://github.com/FluidInference/FluidAudio) 0.17.x (Apache 2.0, no sub-dependencies), pinned to `upToNextMinorVersion` from 0.17.7 — pre-1.0, so a minor bump may break the API.
-- **Settings → Models:** picker between Whisper Small (code default) and Parakeet v3, live status, "Last transcription took X.XXs". Choice stored in `UserDefaults` key `speechEngine` (`whisper-small` / `parakeet-v3`).
+- **Settings → Models:** picker between Parakeet v3 (default) and Whisper Small, live status, "Last transcription took X.XXs". Choice stored in `UserDefaults` key `speechEngine` (`whisper-small` / `parakeet-v3`).
 - **Switching** frees the old model (`whisperKit = nil` / `AsrManager.cleanup()`) before loading the new one; fn is ignored until `.ready`. Measured: ~628 MB after switching vs ~602 MB fresh — no double-loading.
 - **Parakeet download:** once, ~500 MB, to `~/Library/Application Support/FluidAudio/Models/`; progress shows in the notch only when not already cached. Whisper stays in `~/Documents/huggingface/`.
 - **Parakeet covers 25 European languages** (Whisper: 99). "Always English" translation still works — Qwen3 does it.
 - Both engines go through the same noise-tag / repetition filters (`Transcriber.clean`).
-- codygomberg tested 2026-10-26: Parakeet "very fast and good". Backfilled from history on first run. **Stats survive deleting/clearing history** (counts only, no text). `DictationEntry.appBundleID` is optional, so older history.json files still load.
+- Tested 2026-10-26: Parakeet "very fast and good" — now the default.
 
 ### Dictionary on/off toggle (SettingsView.swift, AppDelegate.swift)
 - Added an "Enable dictionary corrections" toggle at the top of the Dictionary section in Settings (`@AppStorage("dictionaryEnabled")`, defaults to `true`).
@@ -158,8 +158,7 @@ cp /Applications/OpenWhispr.app/Contents/Resources/qwen3-0.6b-q4_k_m.gguf OpenWh
 ## GitHub
 
 - Fork: `github.com/codygomberg/OpenWhispr`
-- PR open at: `github.com/MrPrinceRawat/OpenWhispr/pull/1`
-- **Do not delete the fork until the PR is merged or closed** — deleting it breaks the PR branch.
+- PR `github.com/MrPrinceRawat/OpenWhispr/pull/1` (from branch `fix/dictionary`) was **merged** — the fork can be managed freely. Redesign work lives on `main`.
 - Git identity set to `developer <dev@localhost>` — no personal data in commit history.
 
 ### Creating Releases
@@ -191,13 +190,13 @@ curl -X POST \
 
 ## Current State & Active Work (updated 2026-10-26)
 
-Plan: polish first (FP1), then Home + stats (FP2), then Parakeet v3 as an optional speech model (FP3). Full plan: `~/.claude/plans/take-a-look-at-valiant-wave.md`.
+Plan: polish first (FP1), then Home + stats (FP2), then Parakeet v3 as an optional speech model (FP3).
 
-- **FP1** — done and confirmed by codygomberg; tagged `FP1`. Not yet built into a DMG/installed.
-- **FP2** — done and confirmed by codygomberg; tagged `FP2`.
-- **FP3** — done and confirmed by codygomberg; tagged `FP3`. Parakeet v3 is now the default for new installs (commit after the FP3 tag).
-- **Installed 2026-10-26:** FP1–FP3 built with `build-dmg.sh` and copied to /Applications. Previous version kept as `backup/OpenWhispr-v1.0.dmg` (gitignored); the backed-up .app was deleted at codygomberg's request. Not pushed or released to GitHub.
-- **Whisper model files deleted** from codygomberg's Mac (`~/Documents/huggingface`, 2026-10-26) — codygomberg uses Parakeet. Picking Whisper in Settings re-downloads it (~464 MB).
+- **FP1** — done and confirmed by the owner; tagged `FP1`.
+- **FP2** — done and confirmed by the owner; tagged `FP2`.
+- **FP3** — done and confirmed by the owner; tagged `FP3`. Parakeet v3 is now the default for new installs (commit after the FP3 tag).
+- **Installed 2026-10-26:** FP1–FP3 built with `build-dmg.sh` and copied to /Applications. Old v1.0 backups were deleted at the owner's request. Pushed to the fork's `main` with tags; no GitHub release made.
+- **Whisper model files deleted** locally (`~/Documents/huggingface`, 2026-10-26) — the owner uses Parakeet. Picking Whisper in Settings re-downloads it (~464 MB).
 - **Possible later FPs:** Command Mode, Snippets, Backtrack, Apple Foundation Models for polishing.
 - **Locked files:** none.
 - **Test builds:** compile into the session scratchpad with `xcodebuild … -derivedDataPath <scratchpad>/DerivedData`, not `build-dmg.sh` (it deletes `build/` and the existing DMG).
