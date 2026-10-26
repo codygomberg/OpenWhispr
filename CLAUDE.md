@@ -93,7 +93,7 @@ The HUD is a Dynamic Island-style indicator that expands from the MacBook Pro no
 
 ### P2. Auto-paste fell back to "Copied — press Cmd+V" in every non-raw app (AppDelegate.swift)
 - **Problem:** `pasteText()` required `frontmostAppHasTextFocus()`. After polishing (several seconds), focus often read as lost even though the cursor was still in the field.
-- **Fix:** Paste is attempted whenever Accessibility is trusted; the "Copied" message only shows when it isn't. `frontmostAppHasTextFocus()` is now unused (kept, not deleted).
+- **Fix:** Paste is attempted whenever Accessibility is trusted; the "Copied" message only shows when it isn't. The unused `frontmostAppHasTextFocus()` was later removed.
 
 ## Features Added in This Fork
 
@@ -186,7 +186,7 @@ curl -X POST \
 
 - LLM still runs even when polishing is off — it just uses a lighter prompt (formatting only, no rephrasing). Only "raw" tone skips it entirely.
 - The "Open apps" list in Style → Add App is a snapshot of running apps; use "Choose App…" for anything else.
-- `HistoryPopupView` (HistoryView.swift) is not opened anywhere — ⌃⌘V pastes the latest entry directly. Kept for a possible future shortcut.
+- The unused `HistoryPopupView` quick-paste list was removed (⌃⌘V pastes the latest entry directly).
 - Test (Debug) builds are a different code signature from the installed app, so macOS asks for Accessibility again — and may forget it after each rebuild. Toggle it off/on in System Settings → Privacy & Security → Accessibility.
 
 ## Current State & Active Work (updated 2026-10-26)

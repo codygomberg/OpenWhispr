@@ -745,43 +745,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    /// Check if the frontmost app has a focused element that accepts text input
-    private func frontmostAppHasTextFocus() -> Bool {
-        guard let frontApp = NSWorkspace.shared.frontmostApplication else { return false }
-        let appElement = AXUIElementCreateApplication(frontApp.processIdentifier)
-        var focusedRef: CFTypeRef?
-        let result = AXUIElementCopyAttributeValue(appElement, kAXFocusedUIElementAttribute as CFString, &focusedRef)
-        guard result == .success, let focused = focusedRef else { return false }
-
-        let element = focused as! AXUIElement
-
-        // Check the role of the focused element
-        var roleRef: CFTypeRef?
-        AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleRef)
-        if let role = roleRef as? String {
-            let textRoles: Set<String> = [
-                kAXTextFieldRole as String,
-                kAXTextAreaRole as String,
-                "AXSearchField",
-                kAXComboBoxRole as String,
-                "AXWebArea",        // Web content (browsers, Electron apps)
-            ]
-            if textRoles.contains(role) { return true }
-        }
-
-        // Fallback: check if the element has a value attribute that's a string (editable text)
-        var valueRef: CFTypeRef?
-        let valueResult = AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef)
-        if valueResult == .success, valueRef is String {
-            // Also check it's not read-only by seeing if AXInsertionPointLineNumber exists
-            var insertionRef: CFTypeRef?
-            let insertionResult = AXUIElementCopyAttributeValue(element, "AXInsertionPointLineNumber" as CFString, &insertionRef)
-            if insertionResult == .success { return true }
-        }
-
-        return false
-    }
-
     // MARK: - Edit Monitoring (Custom Dictionary Learning)
 
     private func startEditMonitoring(pastedText: String) {
