@@ -1,6 +1,6 @@
 # OpenWhispr
 
-Fork of [MrPrinceRawat/OpenWhispr](https://github.com/MrPrinceRawat/OpenWhispr) — a voice-to-text dictation app for macOS that runs fully on-device using WhisperKit and Qwen3 0.6B.
+Fork of [MrPrinceRawat/OpenWhispr](https://github.com/MrPrinceRawat/OpenWhispr) — a voice-to-text dictation app for macOS that runs fully on-device using WhisperKit (or Parakeet v3 via FluidAudio) and Qwen3 0.6B.
 
 ## How It Works
 
@@ -46,7 +46,7 @@ The HUD is a Dynamic Island-style indicator that expands from the MacBook Pro no
 - `OpenWhispr/DictionaryView.swift` — Dictionary page + Add Word sheet; shared `SearchField`
 - `OpenWhispr/SettingsView.swift` — grouped Settings form (General, Polishing, Models, Shortcuts, Permissions)
 - `OpenWhispr/OnboardingView.swift` — 5-step onboarding (welcome, mic, accessibility, try it, style)
-- `OpenWhispr/Transcriber.swift` — WhisperKit transcription wrapper
+- `OpenWhispr/Transcriber.swift` — speech-to-text: `SpeechEngine` (Whisper Small / Parakeet v3), loading, switching, shared cleanup filters, timing
 - `OpenWhispr/TextProcessor.swift` — Qwen3 LLM polishing, summarizing, Q&A
 - `OpenWhispr/PillWindow.swift` — notch island HUD: window positioning, `NotchShape`, state transitions, fallback pill for non-notch Macs
 - `OpenWhispr/ToneManager.swift` — per-app tone overrides
@@ -115,7 +115,16 @@ The HUD is a Dynamic Island-style indicator that expands from the MacBook Pro no
 - **Tiles:** speaking speed (words ÷ recording minutes — includes pauses; "—" until 10s recorded), current/longest streak (current counts from yesterday if nothing yet today), words this week.
 - **Activity heatmap:** last 20 weeks, Sun–Sat columns, five bands (0 / 1–249 / 250–499 / 500–749 / 750+) in the app's ink color; hover shows date + words above the grid.
 - **Where you dictate:** top 5 apps by words (only dictations made after FP2 record their app).
-- **Data:** `stats.json` holds per-day words, seconds, dictations and words per app. Backfilled from history on first run. **Stats survive deleting/clearing history** (counts only, no text). `DictationEntry.appBundleID` is optional, so older history.json files still load.
+- **Data:** `stats.json` holds per-day words, seconds, dictations and words per app.
+
+### FP3 — Parakeet v3 speech model option (tag `FP3`)
+- **Library:** [FluidAudio](https://github.com/FluidInference/FluidAudio) 0.17.x (Apache 2.0, no sub-dependencies), pinned to `upToNextMinorVersion` from 0.17.7 — pre-1.0, so a minor bump may break the API.
+- **Settings → Models:** picker between Whisper Small (code default) and Parakeet v3, live status, "Last transcription took X.XXs". Choice stored in `UserDefaults` key `speechEngine` (`whisper-small` / `parakeet-v3`).
+- **Switching** frees the old model (`whisperKit = nil` / `AsrManager.cleanup()`) before loading the new one; fn is ignored until `.ready`. Measured: ~628 MB after switching vs ~602 MB fresh — no double-loading.
+- **Parakeet download:** once, ~500 MB, to `~/Library/Application Support/FluidAudio/Models/`; progress shows in the notch only when not already cached. Whisper stays in `~/Documents/huggingface/`.
+- **Parakeet covers 25 European languages** (Whisper: 99). "Always English" translation still works — Qwen3 does it.
+- Both engines go through the same noise-tag / repetition filters (`Transcriber.clean`).
+- codygomberg tested 2026-10-26: Parakeet "very fast and good". Backfilled from history on first run. **Stats survive deleting/clearing history** (counts only, no text). `DictationEntry.appBundleID` is optional, so older history.json files still load.
 
 ### Dictionary on/off toggle (SettingsView.swift, AppDelegate.swift)
 - Added an "Enable dictionary corrections" toggle at the top of the Dictionary section in Settings (`@AppStorage("dictionaryEnabled")`, defaults to `true`).
@@ -186,6 +195,7 @@ Plan: polish first (FP1), then Home + stats (FP2), then Parakeet v3 as an option
 
 - **FP1** — done and confirmed by codygomberg; tagged `FP1`. Not yet built into a DMG/installed.
 - **FP2** — done and confirmed by codygomberg; tagged `FP2`.
-- **FP3 (next)** — Parakeet TDT v3 via FluidAudio as a Settings option; Whisper stays default.
+- **FP3** — done and confirmed by codygomberg; tagged `FP3`. codygomberg uses Parakeet.
+- **Next:** build the DMG and install (FP1–FP3 only exist as test builds so far). Possible later FPs: Command Mode, Snippets, Backtrack, Apple Foundation Models for polishing.
 - **Locked files:** none.
 - **Test builds:** compile into the session scratchpad with `xcodebuild … -derivedDataPath <scratchpad>/DerivedData`, not `build-dmg.sh` (it deletes `build/` and the existing DMG).

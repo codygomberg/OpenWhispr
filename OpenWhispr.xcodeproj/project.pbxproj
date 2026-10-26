@@ -16,6 +16,7 @@
 		A10007 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10007 /* HistoryView.swift */; };
 		A10008 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10008 /* SettingsView.swift */; };
 		A10009 /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = D10001 /* WhisperKit */; };
+		A10024 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = D10002 /* FluidAudio */; };
 		A10010 /* TextProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10011 /* TextProcessor.swift */; };
 		A10012 /* VoiceActivityDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10012 /* VoiceActivityDetector.swift */; };
 		A10013 /* ToneManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10013 /* ToneManager.swift */; };
@@ -68,6 +69,7 @@
 			files = (
 				BD09B5492F5A73D70041206C /* SwiftLlama in Frameworks */,
 				A10009 /* WhisperKit in Frameworks */,
+				A10024 /* FluidAudio in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -140,6 +142,7 @@
 			packageProductDependencies = (
 				D10001 /* WhisperKit */,
 				BD09B5482F5A73D70041206C /* SwiftLlama */,
+				D10002 /* FluidAudio */,
 			);
 			productName = OpenWhispr;
 			productReference = C10001 /* OpenWhispr.app */;
@@ -167,6 +170,7 @@
 			packageReferences = (
 				R10001 /* XCRemoteSwiftPackageReference "WhisperKit" */,
 				BD09B5472F5A73D70041206C /* XCRemoteSwiftPackageReference "swift-llama-cpp" */,
+				R10002 /* XCRemoteSwiftPackageReference "FluidAudio" */,
 			);
 			productRefGroup = G10003 /* Products */;
 			projectDirPath = "";
@@ -360,6 +364,14 @@
 				minimumVersion = 0.9.4;
 			};
 		};
+		R10002 /* XCRemoteSwiftPackageReference "FluidAudio" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/FluidInference/FluidAudio.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.17.7;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -372,6 +384,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = R10001 /* XCRemoteSwiftPackageReference "WhisperKit" */;
 			productName = WhisperKit;
+		};
+		D10002 /* FluidAudio */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = R10002 /* XCRemoteSwiftPackageReference "FluidAudio" */;
+			productName = FluidAudio;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

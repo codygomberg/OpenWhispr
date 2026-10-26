@@ -33,12 +33,25 @@ struct SettingsContentView: View {
                 Text("Polishing")
             }
 
-            Section("Models") {
+            Section {
+                Picker(selection: Binding(
+                    get: { transcriber.engine },
+                    set: { transcriber.switchEngine(to: $0) }
+                )) {
+                    ForEach(SpeechEngine.allCases) { engine in
+                        Text(engine.displayName).tag(engine)
+                    }
+                } label: {
+                    Text("Speech recognition")
+                    Text(transcriber.engine.detail)
+                }
                 LabeledContent {
                     speechStatus
                 } label: {
-                    Text("Speech recognition")
-                    Text(Transcriber.modelDisplayName + " · on-device")
+                    Text("Status")
+                    if let seconds = transcriber.lastTranscriptionSeconds {
+                        Text("Last transcription took \(String(format: "%.2f", seconds))s")
+                    }
                 }
                 LabeledContent {
                     Text("On-device")
@@ -47,6 +60,12 @@ struct SettingsContentView: View {
                     Text("Polishing")
                     Text("Qwen3 0.6B")
                 }
+            } header: {
+                Text("Models")
+            } footer: {
+                Text("Everything runs on this Mac. Parakeet downloads once (~500 MB) the first time you pick it.")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.textTertiary)
             }
 
             Section("Shortcuts") {
