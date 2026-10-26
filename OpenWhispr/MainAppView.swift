@@ -8,7 +8,7 @@ struct MainAppView: View {
 
     init(
         historyStore: HistoryStore,
-        initialSelection: SidebarItem = .history,
+        initialSelection: SidebarItem = .home,
         onboardingMode: Bool = false,
         onOnboardingComplete: (() -> Void)? = nil
     ) {
@@ -28,7 +28,9 @@ struct MainAppView: View {
                 SidebarView(selection: $selection)
             } detail: {
                 Group {
-                    switch selection ?? .history {
+                    switch selection ?? .home {
+                    case .home:
+                        HomeView(store: historyStore) { selection = .history }
                     case .history:
                         HistoryView(store: historyStore)
                     case .style:

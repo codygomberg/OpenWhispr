@@ -39,6 +39,8 @@ The HUD is a Dynamic Island-style indicator that expands from the MacBook Pro no
 - `OpenWhispr/Theme.swift` — light/dark color tokens, spacing/radius scale, `KeyCap` view
 - `OpenWhispr/UnifiedWindowController.swift` — main window (standard NSWindow; Dock icon while open; remembers frame)
 - `OpenWhispr/MainAppView.swift` / `SidebarView.swift` — NavigationSplitView shell, sidebar + model status chip
+- `OpenWhispr/HistoryStore.swift` — history.json (last 500 entries, now with `appBundleID`) + stats.json (lifetime daily totals)
+- `OpenWhispr/HomeView.swift` — Home page: words dictated, time saved, speed, streaks, activity heatmap, top apps, recent
 - `OpenWhispr/HistoryView.swift` — History page (day groups, search, copy/delete, confirm-before-clear)
 - `OpenWhispr/StyleView.swift` — Style page: tone cards, style description, per-app tones; also shared `PageHeader`/`PageSection`
 - `OpenWhispr/DictionaryView.swift` — Dictionary page + Add Word sheet; shared `SearchField`
@@ -106,6 +108,14 @@ The HUD is a Dynamic Island-style indicator that expands from the MacBook Pro no
 - **Onboarding:** 5 steps — welcome, microphone, Accessibility, try it, style.
 - **Notch HUD:** one shared recording view (same colors/icons per mode), 11pt icons, smooth waveform, cross-fades, polishing shimmer, ■/✕ hover buttons on locked recordings (call the same paths as fn / Escape). Geometry untouched.
 - **Menu bar menu:** status line, Open, Paste Last Transcription (⌃⌘V), Settings…, Grant Accessibility (when needed), Quit.
+
+### FP2 — Home page with stats (tag `FP2`)
+- New first sidebar item; the window opens on Home.
+- **Hero:** total words dictated + time saved vs typing at 45 wpm (typing time minus speaking time).
+- **Tiles:** speaking speed (words ÷ recording minutes — includes pauses; "—" until 10s recorded), current/longest streak (current counts from yesterday if nothing yet today), words this week.
+- **Activity heatmap:** last 20 weeks, Sun–Sat columns, five bands (0 / 1–249 / 250–499 / 500–749 / 750+) in the app's ink color; hover shows date + words above the grid.
+- **Where you dictate:** top 5 apps by words (only dictations made after FP2 record their app).
+- **Data:** `stats.json` holds per-day words, seconds, dictations and words per app. Backfilled from history on first run. **Stats survive deleting/clearing history** (counts only, no text). `DictationEntry.appBundleID` is optional, so older history.json files still load.
 
 ### Dictionary on/off toggle (SettingsView.swift, AppDelegate.swift)
 - Added an "Enable dictionary corrections" toggle at the top of the Dictionary section in Settings (`@AppStorage("dictionaryEnabled")`, defaults to `true`).
@@ -175,7 +185,7 @@ curl -X POST \
 Plan: polish first (FP1), then Home + stats (FP2), then Parakeet v3 as an optional speech model (FP3). Full plan: `~/.claude/plans/take-a-look-at-valiant-wave.md`.
 
 - **FP1** — done and confirmed by codygomberg; tagged `FP1`. Not yet built into a DMG/installed.
-- **FP2 (next)** — Home page: WPM, total words, streaks, time saved, activity heatmap, recent dictations, top apps. Adds optional `appBundleID` to `DictationEntry` and a `stats.json` of daily totals.
-- **FP3** — Parakeet TDT v3 via FluidAudio as a Settings option; Whisper stays default.
+- **FP2** — done and confirmed by codygomberg; tagged `FP2`.
+- **FP3 (next)** — Parakeet TDT v3 via FluidAudio as a Settings option; Whisper stays default.
 - **Locked files:** none.
 - **Test builds:** compile into the session scratchpad with `xcodebuild … -derivedDataPath <scratchpad>/DerivedData`, not `build-dmg.sh` (it deletes `build/` and the existing DMG).

@@ -561,7 +561,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 let finalResult = text
                 await MainActor.run {
                     if let finalText = finalResult, !finalText.isEmpty {
-                        self.history.add(text: finalText, durationSeconds: duration)
+                        self.history.add(text: finalText, durationSeconds: duration, appBundleID: frontmostBundleID)
                         let pasted = self.pasteText(finalText)
                         if pasted {
                             self.pillWindow.setState(.idle)

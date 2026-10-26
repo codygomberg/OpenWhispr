@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum SidebarItem: String, CaseIterable, Identifiable {
+    case home = "Home"
     case history = "History"
     case style = "Style"
     case dictionary = "Dictionary"
@@ -10,6 +11,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
+        case .home: return "house"
         case .history: return "clock"
         case .style: return "textformat"
         case .dictionary: return "character.book.closed"
