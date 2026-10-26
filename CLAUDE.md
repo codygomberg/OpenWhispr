@@ -196,7 +196,7 @@ Plan: polish first (FP1), then Home + stats (FP2), then Parakeet v3 as an option
 - **FP1** — done and confirmed by codygomberg; tagged `FP1`. Not yet built into a DMG/installed.
 - **FP2** — done and confirmed by codygomberg; tagged `FP2`.
 - **FP3** — done and confirmed by codygomberg; tagged `FP3`. Parakeet v3 is now the default for new installs (commit after the FP3 tag).
-- **Installed 2026-10-26:** FP1–FP3 built with `build-dmg.sh` and copied to /Applications. Previous version backed up in `backup/OpenWhispr-v1.0.app` and `backup/OpenWhispr-v1.0.dmg` (gitignored). Not pushed or released to GitHub.
+- **Installed 2026-10-26:** FP1–FP3 built with `build-dmg.sh` and copied to /Applications. Previous version kept as `backup/OpenWhispr-v1.0.dmg` (gitignored); the backed-up .app was deleted at codygomberg's request. Not pushed or released to GitHub.
 - **Whisper model files deleted** from codygomberg's Mac (`~/Documents/huggingface`, 2026-10-26) — codygomberg uses Parakeet. Picking Whisper in Settings re-downloads it (~464 MB).
 - **Possible later FPs:** Command Mode, Snippets, Backtrack, Apple Foundation Models for polishing.
 - **Locked files:** none.
