@@ -192,11 +192,11 @@ curl -X POST \
 
 Plan: polish first (FP1), then Home + stats (FP2), then Parakeet v3 as an optional speech model (FP3).
 
-- **FP1** — done and confirmed by the owner; tagged `FP1`.
-- **FP2** — done and confirmed by the owner; tagged `FP2`.
-- **FP3** — done and confirmed by the owner; tagged `FP3`. Parakeet v3 is now the default for new installs (commit after the FP3 tag).
-- **Installed 2026-10-26:** FP1–FP3 built with `build-dmg.sh` and copied to /Applications. Old v1.0 backups were deleted at the owner's request. Pushed to the fork's `main` with tags; no GitHub release made.
-- **Whisper model files deleted** locally (`~/Documents/huggingface`, 2026-10-26) — the owner uses Parakeet. Picking Whisper in Settings re-downloads it (~464 MB).
+- **FP1** — done and confirmed by codygomberg; tagged `FP1`.
+- **FP2** — done and confirmed by codygomberg; tagged `FP2`.
+- **FP3** — done and confirmed by codygomberg; tagged `FP3`. Parakeet v3 is now the default for new installs (commit after the FP3 tag).
+- **Installed 2026-10-26:** FP1–FP3 built with `build-dmg.sh` and copied to /Applications. Old v1.0 backups were deleted at codygomberg's request. Pushed to the fork's `main` with tags; no GitHub release made.
+- **Whisper model files deleted** locally (`~/Documents/huggingface`, 2026-10-26) — codygomberg uses Parakeet. Picking Whisper in Settings re-downloads it (~464 MB).
 - **Possible later FPs:** Command Mode, Snippets, Backtrack, Apple Foundation Models for polishing.
 - **Locked files:** none.
 - **Test builds:** compile into the session scratchpad with `xcodebuild … -derivedDataPath <scratchpad>/DerivedData`, not `build-dmg.sh` (it deletes `build/` and the existing DMG).
