@@ -18,7 +18,7 @@ struct SettingsContentView: View {
                     Text("Always output in English")
                     Text(alwaysEnglish
                          ? "Non-English dictation is translated before pasting."
-                         : "Whisper detects the language you speak automatically.")
+                         : "The language you speak is detected automatically.")
                 }
             }
 

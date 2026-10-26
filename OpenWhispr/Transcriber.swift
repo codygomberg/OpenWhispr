@@ -11,7 +11,7 @@ enum SpeechEngine: String, CaseIterable, Identifiable {
 
     static let storageKey = "speechEngine"
     static var current: SpeechEngine {
-        UserDefaults.standard.string(forKey: storageKey).flatMap(SpeechEngine.init) ?? .whisperSmall
+        UserDefaults.standard.string(forKey: storageKey).flatMap(SpeechEngine.init) ?? .parakeetV3
     }
 
     var displayName: String {
@@ -23,8 +23,8 @@ enum SpeechEngine: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .whisperSmall: return "~464 MB · 99 languages · the original"
-        case .parakeetV3: return "~500 MB · 25 European languages · much faster"
+        case .whisperSmall: return "~464 MB · 99 languages · slower"
+        case .parakeetV3: return "~500 MB · 25 European languages · fastest"
         }
     }
 }
