@@ -46,6 +46,15 @@ class PillWindow: NSPanel {
     private var hostingView: NSHostingView<PillView>!
     var onRightClick: (() -> Void)?
     var onIdleClick: (() -> Void)?
+    // Hover buttons on a locked (hands-free) recording
+    var onStop: (() -> Void)? {
+        get { pillState.onStop }
+        set { pillState.onStop = newValue }
+    }
+    var onCancel: (() -> Void)? {
+        get { pillState.onCancel }
+        set { pillState.onCancel = newValue }
+    }
 
     private var notchHeight: CGFloat {
         NSScreen.main?.safeAreaInsets.top ?? 0
@@ -210,6 +219,8 @@ class PillStateModel: ObservableObject {
     @Published var isHovered: Bool = false
     @Published var levels: [Float] = Array(repeating: 0, count: 24)
     var notchHeight: CGFloat = 0
+    var onStop: (() -> Void)?
+    var onCancel: (() -> Void)?
 
     func pushLevel(_ level: Float) {
         levels.append(level)
@@ -232,15 +243,15 @@ struct PillView: View {
             case .downloading(let progress):
                 downloadingPill(progress: progress)
             case .recording:
-                recordingPill
+                recordingPill(mode: .dictate)
             case .recordingLocked:
-                recordingLockedPill
+                recordingPill(mode: .locked)
             case .recordingSummarize:
-                recordingSummarizePill
+                recordingPill(mode: .summarize)
             case .recordingQuestion:
-                recordingQuestionPill
+                recordingPill(mode: .question)
             case .recordingLockedSummarize:
-                recordingLockedSummarizePill
+                recordingPill(mode: .lockedSummarize)
             case .processing:
                 processingPill
             case .polishing:
@@ -253,6 +264,9 @@ struct PillView: View {
                 answerPill(message: msg)
             }
         }
+        .id(state.state.transitionKey)
+        .transition(.opacity)
+        .animation(.easeOut(duration: 0.18), value: state.state.transitionKey)
     }
 
     // Tiny translucent bar — only used on non-notch Macs when idle
@@ -303,85 +317,39 @@ struct PillView: View {
         }
     }
 
-    private var recordingPill: some View {
-        islandContent {
-            HStack(spacing: 3) {
-                Circle()
-                    .fill(.red)
-                    .frame(width: 6, height: 6)
-                    .padding(.trailing, 4)
-                ForEach(0..<state.levels.count, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 1.5)
-                        .fill(.white.opacity(0.8))
-                        .frame(width: 3, height: barHeight(for: state.levels[i]))
-                }
-            }
-            .padding(.horizontal, 14)
-        }
-    }
+    // One recording view for every mode; each mode keeps its own icon and color
+    private func recordingPill(mode: RecordingMode) -> some View {
+        let showControls = mode.isLocked && state.isHovered
+        // Make room for the stop/cancel buttons by showing the most recent bars only
+        let levels = showControls ? Array(state.levels.suffix(14)) : state.levels
 
-    private var recordingLockedPill: some View {
-        islandContent {
+        return islandContent {
             HStack(spacing: 3) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 8))
-                    .foregroundColor(.orange)
-                    .padding(.trailing, 4)
-                ForEach(0..<state.levels.count, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 1.5)
-                        .fill(.white.opacity(0.8))
-                        .frame(width: 3, height: barHeight(for: state.levels[i]))
+                Group {
+                    if let icon = mode.icon {
+                        Image(systemName: icon)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(mode.tint)
+                    } else {
+                        Circle()
+                            .fill(mode.tint)
+                            .frame(width: 7, height: 7)
+                    }
                 }
-            }
-            .padding(.horizontal, 14)
-        }
-    }
+                .frame(width: 14)
+                .padding(.trailing, 4)
 
-    private var recordingSummarizePill: some View {
-        islandContent {
-            HStack(spacing: 3) {
-                Image(systemName: "text.redaction")
-                    .font(.system(size: 8))
-                    .foregroundColor(.purple)
-                    .padding(.trailing, 4)
-                ForEach(0..<state.levels.count, id: \.self) { i in
+                ForEach(0..<levels.count, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 1.5)
-                        .fill(.purple.opacity(0.6))
-                        .frame(width: 3, height: barHeight(for: state.levels[i]))
+                        .fill(mode.barColor)
+                        .frame(width: 3, height: barHeight(for: levels[i]))
                 }
-            }
-            .padding(.horizontal, 14)
-        }
-    }
+                .animation(.easeOut(duration: 0.08), value: levels)
 
-    private var recordingQuestionPill: some View {
-        islandContent {
-            HStack(spacing: 3) {
-                Image(systemName: "questionmark.circle.fill")
-                    .font(.system(size: 8))
-                    .foregroundColor(.blue)
-                    .padding(.trailing, 4)
-                ForEach(0..<state.levels.count, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 1.5)
-                        .fill(.blue.opacity(0.6))
-                        .frame(width: 3, height: barHeight(for: state.levels[i]))
-                }
-            }
-            .padding(.horizontal, 14)
-        }
-    }
-
-    private var recordingLockedSummarizePill: some View {
-        islandContent {
-            HStack(spacing: 3) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 8))
-                    .foregroundColor(.purple)
-                    .padding(.trailing, 4)
-                ForEach(0..<state.levels.count, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 1.5)
-                        .fill(.purple.opacity(0.6))
-                        .frame(width: 3, height: barHeight(for: state.levels[i]))
+                if showControls {
+                    Spacer(minLength: 6)
+                    IslandButton(systemName: "stop.fill", help: "Stop and paste") { state.onStop?() }
+                    IslandButton(systemName: "xmark", help: "Cancel") { state.onCancel?() }
                 }
             }
             .padding(.horizontal, 14)
@@ -406,11 +374,10 @@ struct PillView: View {
         islandContent {
             HStack(spacing: 8) {
                 Image(systemName: "sparkles")
-                    .font(.system(size: 10))
+                    .font(.system(size: 11))
                     .foregroundColor(.white.opacity(0.8))
-                Text("Polishing…")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.7))
+                    .symbolEffect(.pulse)
+                ShimmerText(text: "Polishing…")
             }
             .padding(.horizontal, 14)
         }
@@ -420,7 +387,7 @@ struct PillView: View {
         islandContent {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 10))
+                    .font(.system(size: 11))
                     .foregroundColor(.orange)
                 Text(message)
                     .font(.system(size: 11, weight: .medium))
@@ -435,7 +402,7 @@ struct PillView: View {
         islandContent {
             HStack(spacing: 8) {
                 Image(systemName: "book.closed.fill")
-                    .font(.system(size: 10))
+                    .font(.system(size: 11))
                     .foregroundColor(.green)
                 Text(message)
                     .font(.system(size: 11, weight: .medium))
@@ -476,5 +443,101 @@ struct PillView: View {
         let min: CGFloat = 3
         let max: CGFloat = 22
         return min + CGFloat(level) * (max - min)
+    }
+}
+
+// MARK: - HUD helpers
+
+extension PillState {
+    // Identity used for the cross-fade: changes when the kind of state changes,
+    // not on every download-progress tick
+    var transitionKey: String {
+        switch self {
+        case .downloading: return "downloading"
+        default: return String(describing: self)
+        }
+    }
+}
+
+enum RecordingMode {
+    case dictate, locked, summarize, question, lockedSummarize
+
+    var icon: String? {
+        switch self {
+        case .dictate: return nil  // red dot
+        case .locked, .lockedSummarize: return "lock.fill"
+        case .summarize: return "text.redaction"
+        case .question: return "questionmark.circle.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .dictate: return .red
+        case .locked: return .orange
+        case .summarize, .lockedSummarize: return .purple
+        case .question: return .blue
+        }
+    }
+
+    var barColor: Color {
+        switch self {
+        case .dictate, .locked: return .white.opacity(0.8)
+        case .summarize, .lockedSummarize: return .purple.opacity(0.6)
+        case .question: return .blue.opacity(0.6)
+        }
+    }
+
+    var isLocked: Bool { self == .locked || self == .lockedSummarize }
+}
+
+// Small round control inside the island
+private struct IslandButton: View {
+    let systemName: String
+    let help: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(.white.opacity(isHovered ? 1 : 0.8))
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(.white.opacity(isHovered ? 0.25 : 0.14)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(help)
+    }
+}
+
+// Text with a soft highlight sweeping across it
+private struct ShimmerText: View {
+    let text: String
+    @State private var phase: CGFloat = -1
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundColor(.white.opacity(0.6))
+            .overlay(
+                GeometryReader { geo in
+                    LinearGradient(
+                        colors: [.clear, .white.opacity(0.9), .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: geo.size.width * 0.6)
+                    .offset(x: phase * geo.size.width * 1.4)
+                }
+                .mask(Text(text).font(.system(size: 11, weight: .medium)))
+            )
+            .onAppear {
+                withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
+                    phase = 1
+                }
+            }
     }
 }

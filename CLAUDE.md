@@ -19,7 +19,7 @@ The HUD is a Dynamic Island-style indicator that expands from the MacBook Pro no
 - **Sparkles** — Qwen3 polishing
 - **Purple waveform** — summarize mode (Ctrl+Fn)
 - **Blue waveform** — question mode (Option+Fn)
-- **Orange lock** — locked recording (double-tap Fn)
+- **Orange lock** — locked recording (double-tap Fn); hover shows ■ stop and ✕ cancel buttons
 
 ## Hotkeys
 
@@ -34,9 +34,16 @@ The HUD is a Dynamic Island-style indicator that expands from the MacBook Pro no
 
 ## Key Files
 
-- `OpenWhispr/AppDelegate.swift` — main pipeline: recording, transcription, paste, edit monitoring, dictionary learning
+- `OpenWhispr/AppDelegate.swift` — main pipeline: recording, transcription, paste, edit monitoring, dictionary learning, menu bar menu
 - `OpenWhispr/DictionaryStore.swift` — custom dictionary storage and application
-- `OpenWhispr/SettingsView.swift` — settings UI including dictionary management
+- `OpenWhispr/Theme.swift` — light/dark color tokens, spacing/radius scale, `KeyCap` view
+- `OpenWhispr/UnifiedWindowController.swift` — main window (standard NSWindow; Dock icon while open; remembers frame)
+- `OpenWhispr/MainAppView.swift` / `SidebarView.swift` — NavigationSplitView shell, sidebar + model status chip
+- `OpenWhispr/HistoryView.swift` — History page (day groups, search, copy/delete, confirm-before-clear)
+- `OpenWhispr/StyleView.swift` — Style page: tone cards, style description, per-app tones; also shared `PageHeader`/`PageSection`
+- `OpenWhispr/DictionaryView.swift` — Dictionary page + Add Word sheet; shared `SearchField`
+- `OpenWhispr/SettingsView.swift` — grouped Settings form (General, Polishing, Models, Shortcuts, Permissions)
+- `OpenWhispr/OnboardingView.swift` — 5-step onboarding (welcome, mic, accessibility, try it, style)
 - `OpenWhispr/Transcriber.swift` — WhisperKit transcription wrapper
 - `OpenWhispr/TextProcessor.swift` — Qwen3 LLM polishing, summarizing, Q&A
 - `OpenWhispr/PillWindow.swift` — notch island HUD: window positioning, `NotchShape`, state transitions, fallback pill for non-notch Macs
@@ -78,7 +85,27 @@ The HUD is a Dynamic Island-style indicator that expands from the MacBook Pro no
 - **Problem:** State transitions (recording → transcribing → polishing) animated by changing window height, causing the island to visually drop down and snap back up.
 - **Change:** All single-line states now share a fixed `contentH = 40`. Only the `answer` state (multi-line text) keeps `contentH = 84`. With height constant, the animation only changes width — the island spreads left/right instead of growing vertically.
 
+### P1. Settings loaded a second copy of the speech model (SettingsView.swift, AppDelegate.swift, UnifiedWindowController.swift, OpenWhisprApp.swift)
+- **Problem:** `SettingsContentView` created its own `Transcriber()` and called `checkAndDownload()` on appear — a second ~464 MB Whisper instance every time Settings opened.
+- **Fix:** `AppDelegate.transcriber` is the only instance (no longer `private`). It's injected as an `@EnvironmentObject` into the main window and the ⌘, Settings scene. **Never create a second `Transcriber()`.**
+
+### P2. Auto-paste fell back to "Copied — press Cmd+V" in every non-raw app (AppDelegate.swift)
+- **Problem:** `pasteText()` required `frontmostAppHasTextFocus()`. After polishing (several seconds), focus often read as lost even though the cursor was still in the field.
+- **Fix:** Paste is attempted whenever Accessibility is trusted; the "Copied" message only shows when it isn't. `frontmostAppHasTextFocus()` is now unused (kept, not deleted).
+
 ## Features Added in This Fork
+
+### FP1 — Polish pass (tag `FP1`)
+- **Light/dark mode:** follows the system. All colors are adaptive tokens in `Theme.swift` (warm paper / warm graphite). No `preferredColorScheme(.light)` anywhere.
+- **Main window:** standard `NSWindow` instead of a floating panel. App shows in the Dock/⌘Tab while it's open, back to menu-bar-only when closed. Remembers size/position (re-applies the frame after swapping the hosting controller, which otherwise shrinks the window).
+- **Navigation:** native sidebar — History, Style, Dictionary, Settings — with a black "island" model-status chip and a "Hold fn to dictate" hint.
+- **Style page:** tone cards with examples, style description, per-app tones with app icons, inline tone pickers, and "Choose App…" to add apps that aren't running.
+- **Dictionary page:** searchable list, Add Word sheet (blocks identical pairs, which the store silently ignores).
+- **Settings:** grouped form — General, Polishing, Models, Shortcuts (key-caps), Permissions (live mic/Accessibility status).
+- **History:** day groups, word count + duration, copy feedback, click to expand, **Clear All asks first**.
+- **Onboarding:** 5 steps — welcome, microphone, Accessibility, try it, style.
+- **Notch HUD:** one shared recording view (same colors/icons per mode), 11pt icons, smooth waveform, cross-fades, polishing shimmer, ■/✕ hover buttons on locked recordings (call the same paths as fn / Escape). Geometry untouched.
+- **Menu bar menu:** status line, Open, Paste Last Transcription (⌃⌘V), Settings…, Grant Accessibility (when needed), Quit.
 
 ### Dictionary on/off toggle (SettingsView.swift, AppDelegate.swift)
 - Added an "Enable dictionary corrections" toggle at the top of the Dictionary section in Settings (`@AppStorage("dictionaryEnabled")`, defaults to `true`).
@@ -94,7 +121,8 @@ The HUD is a Dynamic Island-style indicator that expands from the MacBook Pro no
 - **DictionaryStore singleton enforced** (`DictionaryStore.swift`) — `init()` is now `private`, so the compiler prevents accidental second instances (the root cause of bug #1).
 - **HistoryStore fileURL** (`HistoryStore.swift`) — converted from a computed var (which called `createDirectory` on every save/load) to a stored `let` set once in `init()`.
 - **Edit monitor simplified** (`AppDelegate.swift`) — replaced a 10-tick repeating timer with a single `asyncAfter(10s)`. The old timer fired 10 times but only did meaningful work on the last tick.
-- **Redundant accessibility check removed** (`AppDelegate.swift`) — `guard trusted && hasFocus` simplified to `guard hasFocus` since `hasFocus` already short-circuits on `trusted`.
+- **Redundant accessibility check removed** (`AppDelegate.swift`) — `guard trusted && hasFocus` simplified to `guard hasFocus` since `hasFocus` already short-circuits on `trusted`. (Superseded by P2.)
+- **Model name in one place** (`Transcriber.swift`) — `Transcriber.modelVariant` / `modelDisplayName` instead of hard-coded strings.
 
 ## Building
 
@@ -138,12 +166,16 @@ curl -X POST \
 ## Known Behaviors (Not Bugs)
 
 - LLM still runs even when polishing is off — it just uses a lighter prompt (formatting only, no rephrasing). Only "raw" tone skips it entirely.
-- Per-app tone list only shows apps running at the moment Settings is opened — it's a snapshot, not live.
+- The "Open apps" list in Style → Add App is a snapshot of running apps; use "Choose App…" for anything else.
+- `HistoryPopupView` (HistoryView.swift) is not opened anywhere — ⌃⌘V pastes the latest entry directly. Kept for a possible future shortcut.
+- Test (Debug) builds are a different code signature from the installed app, so macOS asks for Accessibility again — and may forget it after each rebuild. Toggle it off/on in System Settings → Privacy & Security → Accessibility.
 
-## Under Investigation
+## Current State & Active Work (updated 2026-10-26)
 
-### Auto-paste sometimes falls back to "Copied — press Cmd+V" (`AppDelegate.swift`)
-- **Symptom:** Consistently fails to auto-paste in any app not set to "raw" tone — shows "Copied — press Cmd+V" every time. Works fine for "raw" tone apps.
-- **Root cause:** Timing. For non-raw apps, the LLM polishing step (`textProcessor.process()`) runs before paste, adding several seconds of delay. By the time `pasteText()` calls `frontmostAppHasTextFocus()`, the focused element has drifted (app lost focus momentarily, UI updated, etc.) and the check returns false. Raw tone skips the LLM step, so paste fires immediately while focus is still on the text field.
-- **Proposed fix:** Remove the `frontmostAppHasTextFocus()` guard entirely and always attempt auto-paste when Accessibility is trusted. The text is already on the clipboard as a fallback either way.
-- **Status:** Root cause confirmed. Fix identified but not yet implemented.
+Plan: polish first (FP1), then Home + stats (FP2), then Parakeet v3 as an optional speech model (FP3). Full plan: `~/.claude/plans/take-a-look-at-valiant-wave.md`.
+
+- **FP1** — done and confirmed by codygomberg; tagged `FP1`. Not yet built into a DMG/installed.
+- **FP2 (next)** — Home page: WPM, total words, streaks, time saved, activity heatmap, recent dictations, top apps. Adds optional `appBundleID` to `DictationEntry` and a `stats.json` of daily totals.
+- **FP3** — Parakeet TDT v3 via FluidAudio as a Settings option; Whisper stays default.
+- **Locked files:** none.
+- **Test builds:** compile into the session scratchpad with `xcodebuild … -derivedDataPath <scratchpad>/DerivedData`, not `build-dmg.sh` (it deletes `build/` and the existing DMG).

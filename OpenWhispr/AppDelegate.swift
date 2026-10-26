@@ -5,7 +5,7 @@ import AVFoundation
 class AppDelegate: NSObject, NSApplicationDelegate {
     private var pillWindow: PillWindow!
     private let recorder = AudioRecorder()
-    private let transcriber = Transcriber()
+    let transcriber = Transcriber()  // shared with the main window and Settings — never create a second one
     private let history = HistoryStore()
     private let textProcessor = TextProcessor()
     private let dictionary = DictionaryStore.shared
@@ -69,7 +69,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupStatusItem()
 
         // Unified window controller
-        unifiedWindow = UnifiedWindowController(historyStore: history)
+        unifiedWindow = UnifiedWindowController(historyStore: history, transcriber: transcriber)
 
         // Auto-download model
         modelCancellable = transcriber.$modelState
@@ -138,6 +138,20 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self.recordingPhase = .recordingLocked
             self.pillWindow.setState(.recordingLocked)
         }
+
+        // Hover buttons on a locked recording — same paths as pressing fn / Escape
+        pillWindow.onStop = { [weak self] in
+            guard let self else { return }
+            switch self.recordingPhase {
+            case .recordingLocked, .recordingLockedSummarize:
+                self.handleFn(pressed: true)
+            default:
+                break
+            }
+        }
+        pillWindow.onCancel = { [weak self] in
+            self?.cancelRecording()
+        }
     }
 
     private func setupStatusItem() {
@@ -166,7 +180,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showContextMenu() {
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "OpenWhispr", action: #selector(openApp), keyEquivalent: ""))
+
+        // Status line (not clickable)
+        let status = NSMenuItem(
+            title: transcriber.isModelReady ? "Ready — hold fn to dictate" : "Loading speech model…",
+            action: nil,
+            keyEquivalent: ""
+        )
+        status.isEnabled = false
+        menu.addItem(status)
+        menu.addItem(NSMenuItem.separator())
+
+        menu.addItem(NSMenuItem(title: "Open OpenWhispr", action: #selector(openApp), keyEquivalent: ""))
+
+        let pasteItem = NSMenuItem(title: "Paste Last Transcription", action: #selector(pasteLastFromMenu), keyEquivalent: "v")
+        pasteItem.keyEquivalentModifierMask = [.control, .command]
+        pasteItem.isEnabled = !history.entries.isEmpty
+        menu.addItem(pasteItem)
+
+        menu.addItem(NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ","))
 
         if !AXIsProcessTrusted() {
             let axItem = NSMenuItem(title: "Grant Accessibility…", action: #selector(grantAccessibility), keyEquivalent: "")
@@ -175,8 +207,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Quit OpenWhispr", action: #selector(quit), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "Quit OpenWhispr", action: #selector(quit), keyEquivalent: "q"))
 
+        menu.autoenablesItems = false
         for item in menu.items {
             item.target = self
         }
@@ -676,11 +709,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
 
-        let trusted = AXIsProcessTrusted()
-        let hasFocus = trusted && frontmostAppHasTextFocus()
-
-        guard hasFocus else {
-            // Can't auto-paste — text is on clipboard, tell the user
+        // Always attempt the paste when trusted. A text-focus check used to gate this, but after
+        // polishing (several seconds) focus often reads as lost even though the cursor is still
+        // in the field — so non-raw apps fell back to the clipboard every time.
+        guard AXIsProcessTrusted() else {
+            // Can't auto-paste without Accessibility — text is on clipboard, tell the user
             pillWindow.setState(.error("Copied — press Cmd+V to paste"))
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
                 self?.pillWindow.setState(.idle)
@@ -867,6 +900,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openApp() {
         unifiedWindow?.show()
+    }
+
+    @objc private func openSettings() {
+        unifiedWindow?.showSettings()
+    }
+
+    @objc private func pasteLastFromMenu() {
+        pasteLastTranscription()
     }
 
     @objc private func grantAccessibility() {

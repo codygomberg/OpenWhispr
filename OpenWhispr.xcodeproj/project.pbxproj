@@ -28,6 +28,8 @@
 		BD09B54E2F5A76CE0041206C /* qwen3-0.6b-q4_k_m.gguf in Resources */ = {isa = PBXBuildFile; fileRef = BD09B54D2F5A76CE0041206C /* qwen3-0.6b-q4_k_m.gguf */; };
 		A10019 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10019 /* Assets.xcassets */; };
 		A10020 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10020 /* Theme.swift */; };
+		A10021 /* StyleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10021 /* StyleView.swift */; };
+		A10022 /* DictionaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10022 /* DictionaryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -52,6 +54,8 @@
 		BD09B54D2F5A76CE0041206C /* qwen3-0.6b-q4_k_m.gguf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "qwen3-0.6b-q4_k_m.gguf"; sourceTree = "<group>"; };
 		B10019 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B10020 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		B10021 /* StyleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StyleView.swift; sourceTree = "<group>"; };
+		B10022 /* DictionaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryView.swift; sourceTree = "<group>"; };
 		C10001 /* OpenWhispr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenWhispr.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -97,6 +101,8 @@
 				B10017 /* SidebarView.swift */,
 				B10018 /* MainAppView.swift */,
 				B10020 /* Theme.swift */,
+				B10021 /* StyleView.swift */,
+				B10022 /* DictionaryView.swift */,
 				B10019 /* Assets.xcassets */,
 				B10009 /* Info.plist */,
 				B10010 /* OpenWhispr.entitlements */,
@@ -202,6 +208,8 @@
 				A10017 /* SidebarView.swift in Sources */,
 				A10018 /* MainAppView.swift in Sources */,
 				A10020 /* Theme.swift in Sources */,
+				A10021 /* StyleView.swift in Sources */,
+				A10022 /* DictionaryView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

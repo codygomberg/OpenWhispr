@@ -2,38 +2,46 @@ import SwiftUI
 
 struct MainAppView: View {
     @ObservedObject var historyStore: HistoryStore
-    @State private var selection: SidebarItem = .history
+    @State private var selection: SidebarItem?
     var onboardingMode: Bool = false
     var onOnboardingComplete: (() -> Void)?
+
+    init(
+        historyStore: HistoryStore,
+        initialSelection: SidebarItem = .history,
+        onboardingMode: Bool = false,
+        onOnboardingComplete: (() -> Void)? = nil
+    ) {
+        self.historyStore = historyStore
+        self._selection = State(initialValue: initialSelection)
+        self.onboardingMode = onboardingMode
+        self.onOnboardingComplete = onOnboardingComplete
+    }
 
     var body: some View {
         if onboardingMode {
             OnboardingView(onComplete: onOnboardingComplete)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.bg)
-                .preferredColorScheme(.light)
         } else {
-            HStack(spacing: 0) {
+            NavigationSplitView {
                 SidebarView(selection: $selection)
-                    .background(Theme.sidebarBg)
-
-                Rectangle()
-                    .fill(Theme.divider)
-                    .frame(width: 1)
-
+            } detail: {
                 Group {
-                    switch selection {
+                    switch selection ?? .history {
                     case .history:
                         HistoryView(store: historyStore)
+                    case .style:
+                        StyleView()
+                    case .dictionary:
+                        DictionaryView()
                     case .settings:
-                        ScrollView {
-                            SettingsContentView()
-                        }
+                        SettingsContentView()  // Form scrolls on its own
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.bg)
             }
-            .preferredColorScheme(.light)
         }
     }
 }

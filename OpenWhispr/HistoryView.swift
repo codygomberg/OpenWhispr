@@ -4,50 +4,59 @@ import AppKit
 // MARK: - Date grouping
 
 private struct DateGroup: Identifiable {
-    let id: String // label
-    let label: String
+    let id: String
     let entries: [DictationEntry]
 }
 
+// Entries arrive newest-first; consecutive entries from the same day form a group
 private func groupByDate(_ entries: [DictationEntry]) -> [DateGroup] {
-    let calendar = Calendar.current
-    var groups: [(key: String, label: String, entries: [DictationEntry])] = []
-    var currentKey = ""
-    var currentEntries: [DictationEntry] = []
-    var currentLabel = ""
-
+    var groups: [DateGroup] = []
     for entry in entries {
-        let label = dateLabel(for: entry.date, calendar: calendar)
-        if label != currentKey {
-            if !currentEntries.isEmpty {
-                groups.append((key: currentKey, label: currentLabel, entries: currentEntries))
-            }
-            currentKey = label
-            currentLabel = label
-            currentEntries = [entry]
+        let label = dateLabel(for: entry.date)
+        if let last = groups.last, last.id == label {
+            groups[groups.count - 1] = DateGroup(id: label, entries: last.entries + [entry])
         } else {
-            currentEntries.append(entry)
+            groups.append(DateGroup(id: label, entries: [entry]))
         }
     }
-    if !currentEntries.isEmpty {
-        groups.append((key: currentKey, label: currentLabel, entries: currentEntries))
-    }
-
-    return groups.map { DateGroup(id: $0.key, label: $0.label, entries: $0.entries) }
+    return groups
 }
 
-private func dateLabel(for date: Date, calendar: Calendar) -> String {
-    if calendar.isDateInToday(date) { return "TODAY" }
-    if calendar.isDateInYesterday(date) { return "YESTERDAY" }
-    let formatter = DateFormatter()
-    formatter.dateFormat = "MMM d"
-    return formatter.string(from: date).uppercased()
+private enum Formatters {
+    static let day: DateFormatter = {
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate("EEEE MMM d")
+        return f
+    }()
+    static let time: DateFormatter = {
+        let f = DateFormatter()
+        f.timeStyle = .short
+        return f
+    }()
+    static let relative: RelativeDateTimeFormatter = {
+        let f = RelativeDateTimeFormatter()
+        f.unitsStyle = .short
+        return f
+    }()
+}
+
+private func dateLabel(for date: Date) -> String {
+    let calendar = Calendar.current
+    if calendar.isDateInToday(date) { return "Today" }
+    if calendar.isDateInYesterday(date) { return "Yesterday" }
+    return Formatters.day.string(from: date)
 }
 
 private func timeLabel(for date: Date) -> String {
-    let formatter = DateFormatter()
-    formatter.dateFormat = "hh:mm a"
-    return formatter.string(from: date)
+    Formatters.time.string(from: date)
+}
+
+// "5 min ago" within the last hour, otherwise the clock time
+private func rowTimeLabel(for date: Date) -> String {
+    let elapsed = Date().timeIntervalSince(date)
+    if elapsed < 60 { return "Just now" }
+    if elapsed < 3600 { return Formatters.relative.localizedString(for: date, relativeTo: Date()) }
+    return timeLabel(for: date)
 }
 
 // MARK: - History View
@@ -55,6 +64,7 @@ private func timeLabel(for date: Date) -> String {
 struct HistoryView: View {
     @ObservedObject var store: HistoryStore
     @State private var search = ""
+    @State private var confirmingClear = false
 
     private var filtered: [DictationEntry] {
         if search.isEmpty { return store.entries }
@@ -62,142 +72,189 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Search bar
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(Theme.textSecondary)
-                    .font(.system(size: 13))
-                TextField("Search dictations…", text: $search)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13))
-                    .foregroundColor(Theme.text)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                header
 
-                if !store.entries.isEmpty {
-                    Button(action: { store.clear() }) {
-                        Text("Clear All")
-                            .font(.system(size: 11))
-                            .foregroundColor(.red.opacity(0.7))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-
-            Rectangle().fill(Theme.divider).frame(height: 1)
-
-            if filtered.isEmpty {
-                VStack(spacing: 10) {
-                    Spacer()
-                    Image(systemName: "mic.slash")
-                        .font(.system(size: 28))
-                        .foregroundColor(Theme.textSecondary.opacity(0.4))
-                    Text(store.entries.isEmpty ? "No dictations yet" : "No results")
-                        .font(.system(size: 14))
+                if store.entries.isEmpty {
+                    emptyState
+                } else if filtered.isEmpty {
+                    Text("No dictations match “\(search)”")
+                        .font(.system(size: 13))
                         .foregroundColor(Theme.textSecondary)
-                    Text("Hold Fn to start dictating")
-                        .font(.system(size: 12))
-                        .foregroundColor(Theme.textSecondary.opacity(0.6))
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 48)
+                } else {
+                    LazyVStack(alignment: .leading, spacing: Theme.Space.xl) {
                         ForEach(groupByDate(filtered)) { group in
-                            // Date header
-                            Text(group.label)
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(Theme.textSecondary)
-                                .tracking(0.5)
-                                .padding(.horizontal, 20)
-                                .padding(.top, 20)
-                                .padding(.bottom, 8)
-
-                            // Table rows
-                            ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, entry in
-                                HistoryRow(entry: entry, onCopy: {
-                                    copyToClipboard(entry.text)
-                                }, onDelete: {
-                                    store.delete(entry)
-                                })
-
-                                if index < group.entries.count - 1 {
-                                    Rectangle()
-                                        .fill(Theme.divider)
-                                        .frame(height: 1)
-                                        .padding(.leading, 100)
-                                }
-                            }
+                            groupSection(group)
                         }
                     }
-                    .padding(.bottom, 20)
                 }
             }
+            .padding(Theme.Space.xxl)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Theme.bg)
+        .confirmationDialog(
+            "Delete all \(store.entries.count) dictations?",
+            isPresented: $confirmingClear
+        ) {
+            Button("Delete All", role: .destructive) { store.clear() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This can’t be undone.")
+        }
     }
 
-    private func copyToClipboard(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+    private var header: some View {
+        HStack(alignment: .bottom, spacing: Theme.Space.md) {
+            PageHeader(
+                title: "History",
+                subtitle: store.entries.isEmpty
+                    ? "Everything you dictate, stored only on this Mac."
+                    : "\(store.entries.count) \(store.entries.count == 1 ? "dictation" : "dictations") · stored only on this Mac"
+            )
+            Spacer()
+            if !store.entries.isEmpty {
+                SearchField(text: $search, prompt: "Search dictations")
+                    .frame(width: 220)
+                Button("Clear All…") { confirmingClear = true }
+            }
+        }
+    }
+
+    private func groupSection(_ group: DateGroup) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.sm) {
+            HStack(spacing: Theme.Space.sm) {
+                Text(group.id)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Theme.text)
+                Text("\(group.entries.count)")
+                    .font(.system(size: 12).monospacedDigit())
+                    .foregroundColor(Theme.textTertiary)
+            }
+
+            VStack(spacing: 0) {
+                ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, entry in
+                    HistoryRow(entry: entry, onDelete: { store.delete(entry) })
+                    if index < group.entries.count - 1 {
+                        Divider().padding(.leading, Theme.Space.lg)
+                    }
+                }
+            }
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.md).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.md).strokeBorder(Theme.divider, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.md))
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: Theme.Space.md) {
+            Image(systemName: "waveform")
+                .font(.system(size: 28, weight: .light))
+                .foregroundColor(Theme.textTertiary)
+            Text("No dictations yet")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(Theme.text)
+            HStack(spacing: Theme.Space.xs) {
+                Text("Hold")
+                KeyCap(label: "fn")
+                Text("anywhere to start. Release to paste.")
+            }
+            .font(.system(size: 12))
+            .foregroundColor(Theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 72)
     }
 }
 
-// MARK: - History Row (table style)
+// MARK: - History Row
 
 struct HistoryRow: View {
     let entry: DictationEntry
-    let onCopy: () -> Void
     let onDelete: () -> Void
     @State private var hovering = false
+    @State private var expanded = false
+    @State private var justCopied = false
+
+    private var wordCount: Int {
+        entry.text.split(whereSeparator: { $0.isWhitespace }).count
+    }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            // Time column
-            Text(timeLabel(for: entry.date))
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundColor(Theme.textSecondary)
-                .frame(width: 80, alignment: .leading)
-                .padding(.leading, 20)
+        HStack(alignment: .top, spacing: Theme.Space.md) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(entry.text)
+                    .font(.system(size: 13))
+                    .foregroundColor(Theme.text)
+                    .lineLimit(expanded ? nil : 3)
+                    .lineSpacing(2)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Text column
-            Text(entry.text)
-                .font(.system(size: 13))
-                .foregroundColor(Theme.text)
-                .lineLimit(3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Hover actions
-            if hovering {
-                HStack(spacing: 6) {
-                    Button(action: onCopy) {
-                        Image(systemName: "doc.on.doc")
-                            .font(.system(size: 11))
-                            .foregroundColor(Theme.textSecondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Copy")
-
-                    Button(action: onDelete) {
-                        Image(systemName: "trash")
-                            .font(.system(size: 11))
-                            .foregroundColor(.red.opacity(0.6))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Delete")
-                }
-                .padding(.trailing, 20)
+                Text(metaLine)
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundColor(Theme.textTertiary)
             }
+
+            HStack(spacing: 2) {
+                RowIconButton(
+                    systemName: justCopied ? "checkmark" : "doc.on.doc",
+                    help: justCopied ? "Copied" : "Copy",
+                    tint: justCopied ? Theme.success : Theme.textSecondary,
+                    action: copy
+                )
+                RowIconButton(systemName: "trash", help: "Delete", tint: Theme.textSecondary, action: onDelete)
+            }
+            .opacity(hovering || justCopied ? 1 : 0)
         }
-        .padding(.vertical, 10)
-        .background(hovering ? Theme.sidebarSel.opacity(0.3) : Color.clear)
+        .padding(.horizontal, Theme.Space.lg)
+        .padding(.vertical, Theme.Space.md)
+        .background(hovering ? Theme.fieldBg.opacity(0.6) : Color.clear)
+        .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .onTapGesture { expanded.toggle() }
+    }
+
+    private var metaLine: String {
+        var parts = [rowTimeLabel(for: entry.date), "\(wordCount) \(wordCount == 1 ? "word" : "words")"]
+        if entry.durationSeconds >= 1 {
+            parts.append("\(Int(entry.durationSeconds.rounded()))s")
+        }
+        return parts.joined(separator: "  ·  ")
+    }
+
+    private func copy() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(entry.text, forType: .string)
+        justCopied = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { justCopied = false }
     }
 }
 
-// MARK: - Quick Paste Popup (Ctrl+Cmd+V)
+private struct RowIconButton: View {
+    let systemName: String
+    let help: String
+    let tint: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 12))
+                .foregroundColor(tint)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+}
+
+// MARK: - Quick Paste Popup
+// Note: not currently opened anywhere — ⌃⌘V pastes the latest entry directly.
 
 struct HistoryPopupView: View {
     @ObservedObject var store: HistoryStore
@@ -273,6 +330,5 @@ struct HistoryPopupView: View {
         }
         .frame(width: 360, height: 400)
         .background(Theme.bg)
-        .preferredColorScheme(.light)
     }
 }

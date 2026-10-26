@@ -5,6 +5,9 @@ class Transcriber: ObservableObject {
     @Published var modelState: ModelState = .checking
     private var whisperKit: WhisperKit?
 
+    static let modelVariant = "openai_whisper-small"
+    static let modelDisplayName = "Whisper Small"
+
     enum ModelState: Equatable {
         case checking
         case notDownloaded
@@ -21,7 +24,7 @@ class Transcriber: ObservableObject {
         Task {
             do {
                 let modelFolder = try await WhisperKit.download(
-                    variant: "openai_whisper-small",
+                    variant: Self.modelVariant,
                     progressCallback: { progress in
                         let fraction = progress.fractionCompleted
                         Task { @MainActor in
